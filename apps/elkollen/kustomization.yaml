@@ -6,4 +6,4 @@ resources:
   - sync.yaml
 images:
   - name: ghcr.io/azkrez/elkollen
-    newTag: 1.0.0
+    newTag: 1.1.0
