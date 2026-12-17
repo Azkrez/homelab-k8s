@@ -1,0 +1,55 @@
+# Kräver en Secret som heter "tibber" med nyckeln TIBBER_TOKEN. Den ska aldrig ligga i Git i klartext.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: elkollen-sync
+spec:
+  schedule: "17 5 * * *"
+  timeZone: Europe/Stockholm
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 21600 # hinner ikapp om Mac minin var avstängd kl. 05.17
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: sync
+              image: ghcr.io/azkrez/elkollen
+              command: [node, --disable-warning=ExperimentalWarning, src/sync.ts]
+              env:
+                - name: TIBBER_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: tibber
+                      key: TIBBER_TOKEN
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 96Mi
+                limits:
+                  memory: 384Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: elkollen-data
